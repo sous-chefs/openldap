@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Standardise files with files in sous-chefs/repo-management
 Standardise files with files in sous-chefs/repo-management
 
+## [7.0.2](https://github.com/sous-chefs/openldap/compare/v7.0.1...v7.0.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ci:** run the protected-file target check ([ff17a81](https://github.com/sous-chefs/openldap/commit/ff17a81676da0c3873a6a80307904c01babd0b02))
+
 ## [7.0.1](https://github.com/sous-chefs/openldap/compare/v7.0.0...v7.0.1) (2026-07-09)
 
 
