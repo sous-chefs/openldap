@@ -19,7 +19,7 @@ TLSCipherSuite         <%= @config[:tls_ciphersuite] %>
 <% end -%>
 
 # Schema and objectClass definitions
-<% @config[:schemas].sort.each do |schema| -%>
+<% @config[:schemas].each do |schema| -%>
 include         <%= @paths[:dir] %>/schema/<%= schema %>
 <% end -%>
 

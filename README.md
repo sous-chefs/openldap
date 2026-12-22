@@ -58,7 +58,7 @@ Set this property from a wrapper cookbook or data bag value. OpenLDAP will fail 
 
 ### General configuration
 
-- `schemas` - Array of LDAP schema file names to load
+- `schemas` - Array of LDAP schema file names in load order. List prerequisites before dependent schemas.
 - `modules` - Array of slapd modules names to load
 - `indexes` - Array of indexes to use
 - `admin_cn` - Admin CN name `administrators` (default)
