@@ -41,4 +41,9 @@ control 'default' do
   describe port '389' do
     it { should be_listening }
   end
+
+  describe command('ldapwhoami -x -H ldap://127.0.0.1 -D cn=admin,dc=example,dc=com -w password') do
+    its('exit_status') { should eq 0 }
+    its('stdout') { should match /^dn:cn=admin,dc=example,dc=com$/ }
+  end
 end
