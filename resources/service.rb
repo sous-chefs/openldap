@@ -14,6 +14,10 @@ property :rootpw, [String, nil], sensitive: true
 property :loglevel, String, default: 'sync config'
 property :modules, Array, default: lazy { openldap_default_modules }
 property :database, String, default: lazy { openldap_default_database }
+property :accesslog_suffix, String, regex: /\A[^\r\n]*\S[^\r\n]*\z/
+property :accesslog_operations, String, regex: /\A[^\r\n]*\S[^\r\n]*\z/, default: 'writes'
+property :accesslog_success, [true, false], default: true
+property :accesslog_purge, String, regex: /\A[^\r\n]*\S[^\r\n]*\z/, default: '07+00:00 01+00:00'
 property :dbconfig, Hash, default: {
   'set_cachesize' => '0 31457280 0',
   'set_lk_max_objects' => '1500',
@@ -79,6 +83,10 @@ action_class do
       loglevel: new_resource.loglevel,
       modules: new_resource.modules,
       database: new_resource.database,
+      accesslog_suffix: new_resource.accesslog_suffix,
+      accesslog_operations: new_resource.accesslog_operations,
+      accesslog_success: new_resource.accesslog_success,
+      accesslog_purge: new_resource.accesslog_purge,
       dbconfig: new_resource.dbconfig,
       schemas: new_resource.schemas,
       indexes: new_resource.indexes,
@@ -103,6 +111,18 @@ action_class do
 end
 
 action :create do
+  if new_resource.accesslog_suffix
+    if new_resource.accesslog_suffix.delete(' ').casecmp?(new_resource.basedn.delete(' '))
+      raise Chef::Exceptions::ValidationFailed, 'accesslog_suffix must differ from basedn'
+    end
+
+    directory "#{openldap_db_dir}/accesslog" do
+      owner openldap_system_acct
+      group openldap_system_group
+      mode '0700'
+    end
+  end
+
   template openldap_defaults_path do
     cookbook 'openldap'
     source openldap_defaults_template

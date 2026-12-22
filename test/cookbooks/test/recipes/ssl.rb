@@ -25,6 +25,7 @@ openldap_install 'default'
 openldap_service 'slapd' do
   server server
   rootpw 'password'
+  accesslog_suffix 'cn=accesslog'
   tls_enabled true
   ldaps_enabled true
   tls_cert "#{ssl_dir}/#{server}.crt"

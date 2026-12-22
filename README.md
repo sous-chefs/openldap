@@ -64,6 +64,18 @@ Set this property from a wrapper cookbook or data bag value. OpenLDAP will fail 
 - `admin_cn` - Admin CN name `administrators` (default)
 - `user_attrs` - User access attributes `userPassword,shadowLastChange` (default)
 
+### Access logging
+
+Set `accesslog_suffix` to a separate naming context such as `cn=accesslog`
+to enable the accesslog overlay. The default is disabled. The cookbook
+uses a dedicated MDB database in `/var/lib/ldap/accesslog` and denies
+LDAP clients access to the log. Use `slapcat -b cn=accesslog` locally
+to inspect it. Treat these records as sensitive.
+
+- `accesslog_operations` selects operations to record (default `writes`).
+- `accesslog_success` records successful operations only when true (default).
+- `accesslog_purge` sets retention and purge interval (default `07+00:00 01+00:00`).
+
 ### TLS/SSL
 
 If `ldaps_enabled` or `tls_enabled` are set, then `tls_cert` and `tls_key` must also be set and the files must exist prior to execution. Depending on the certificates, `tls_cafile` may also need to be set. See the test cookbook for an example.
