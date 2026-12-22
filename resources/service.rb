@@ -28,6 +28,14 @@ property :indexes, Array, default: [
   'loginShell,homeDirectory pres,eq,approx',
   'uidNumber,gidNumber pres,eq',
 ]
+property :access_rules, Array, default: [], callbacks: {
+  'expected access rules with a target and at least one by clause' => lambda do |rules|
+    rules.all? do |rule|
+      rule.is_a?(Hash) && rule['by'].is_a?(Array) && !rule['by'].empty? &&
+        [rule['to'], *rule['by']].all? { |part| part.is_a?(String) && !part.strip.empty? && !part.match?(/[\r\n]/) }
+    end
+  end,
+}
 property :user_attrs, String, default: 'userPassword,shadowLastChange'
 property :ldaps_enabled, [true, false], default: false
 property :tls_enabled, [true, false], default: false
@@ -82,6 +90,7 @@ action_class do
       dbconfig: new_resource.dbconfig,
       schemas: new_resource.schemas,
       indexes: new_resource.indexes,
+      access_rules: new_resource.access_rules,
       user_attrs: new_resource.user_attrs,
       ldaps_enabled: new_resource.ldaps_enabled,
       tls_enabled: new_resource.tls_enabled,
