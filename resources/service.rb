@@ -78,6 +78,26 @@ property :server_config_hash, Hash, default: { 'sizelimit' => 500 }
 action_class do
   include Openldap::Cookbook::Helpers
 
+  def validate_suffixes!
+    suffixes = { basedn: new_resource.basedn, accesslog_suffix: new_resource.accesslog_suffix }
+    if new_resource.slapd_type == 'provider' && new_resource.syncrepl_suffix
+      unless new_resource.syncrepl_rootpw
+        raise Chef::Exceptions::ValidationFailed, 'syncrepl_rootpw is required for a separate replication database'
+      end
+      suffixes[:syncrepl_suffix] = new_resource.syncrepl_suffix
+    end
+
+    # Keep escaped commas inside their RDN when normalising separators.
+    parts = suffixes.compact.transform_values do |dn|
+      dn.scan(/(?:\\.|[^,\\])+/).map { |rdn| rdn.strip.downcase.sub(/\s*=\s*/, '=') }
+    end
+    parts.keys.combination(2) do |left, right|
+      next unless parts[left] == parts[right]
+
+      raise Chef::Exceptions::ValidationFailed, "#{right} must differ from #{left}"
+    end
+  end
+
   def template_config
     replication_dn = "#{new_resource.syncrepl_cn},#{new_resource.syncrepl_suffix || new_resource.basedn}"
     consumer_config = new_resource.syncrepl_consumer_config.dup
@@ -126,11 +146,9 @@ action_class do
 end
 
 action :create do
-  if new_resource.accesslog_suffix
-    if new_resource.accesslog_suffix.delete(' ').casecmp?(new_resource.basedn.delete(' '))
-      raise Chef::Exceptions::ValidationFailed, 'accesslog_suffix must differ from basedn'
-    end
+  validate_suffixes!
 
+  if new_resource.accesslog_suffix
     directory "#{openldap_db_dir}/accesslog" do
       owner openldap_system_acct
       group openldap_system_group
@@ -146,13 +164,6 @@ action :create do
   end
 
   if new_resource.syncrepl_suffix && new_resource.slapd_type == 'provider'
-    unless new_resource.syncrepl_rootpw
-      raise Chef::Exceptions::ValidationFailed, 'syncrepl_rootpw is required for a separate replication database'
-    end
-    if new_resource.syncrepl_suffix.delete(' ').casecmp?(new_resource.basedn.delete(' '))
-      raise Chef::Exceptions::ValidationFailed, 'syncrepl_suffix must differ from basedn'
-    end
-
     directory "#{openldap_db_dir}/replication" do
       owner openldap_system_acct
       group openldap_system_group

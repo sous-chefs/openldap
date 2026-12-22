@@ -127,6 +127,45 @@ describe 'openldap_service' do
     it { is_expected.to start_service('slapd') }
   end
 
+  ['CN=Audit, DC = internal', 'DC=example,dc=com'].each do |suffix|
+    context "with overlapping provider suffix #{suffix}" do
+      platform 'ubuntu', '24.04'
+
+      recipe do
+        openldap_service 'slapd' do
+          rootpw 'password'
+          basedn 'dc=example,dc=com'
+          slapd_type 'provider'
+          accesslog_suffix 'cn=audit,dc=internal'
+          syncrepl_suffix suffix
+          syncrepl_rootpw 'test'
+        end
+      end
+
+      it 'rejects duplicate naming contexts' do
+        expect { chef_run }.to raise_error(Chef::Exceptions::ValidationFailed, /syncrepl_suffix must differ/)
+      end
+    end
+  end
+
+  context 'with separate provider and accesslog suffixes' do
+    platform 'ubuntu', '24.04'
+
+    recipe do
+      openldap_service 'slapd' do
+        rootpw 'password'
+        basedn 'dc=example,dc=com'
+        slapd_type 'provider'
+        accesslog_suffix 'cn=audit\\,dc=example,dc=com'
+        syncrepl_suffix 'cn=system,dc=com'
+        syncrepl_rootpw 'test'
+      end
+    end
+
+    it { is_expected.to create_directory('/var/lib/ldap/replication') }
+    it { is_expected.to create_directory('/var/lib/ldap/accesslog') }
+  end
+
   context 'with a duplicate accesslog suffix' do
     platform 'ubuntu', '24.04'
 

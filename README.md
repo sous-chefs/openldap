@@ -75,7 +75,8 @@ Set this property from a wrapper cookbook or data bag value. OpenLDAP will fail 
 ### Access logging
 
 Set `accesslog_suffix` to a separate naming context such as `cn=accesslog`
-to enable the accesslog overlay. The default is disabled. The cookbook
+to enable the accesslog overlay. The primary, accesslog and provider
+replication databases must each have a distinct suffix. The default is disabled. The cookbook
 uses a dedicated MDB database in `/var/lib/ldap/accesslog` and denies
 LDAP clients access to the log. Use `slapcat -b cn=accesslog` locally
 to inspect it. Treat these records as sensitive.
