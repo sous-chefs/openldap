@@ -5,6 +5,53 @@ require 'spec_helper'
 describe 'openldap_service' do
   step_into :openldap_service
 
+  context 'with a consumer using the main suffix' do
+    platform 'ubuntu', '24.04'
+
+    recipe do
+      openldap_service 'slapd' do
+        rootpw 'password'
+        basedn 'dc=example,dc=com'
+        server 'ldap.example.com'
+        slapd_type 'consumer'
+      end
+    end
+
+    it { is_expected.to render_file('/etc/ldap/slapd.conf').with_content('provider=ldap://ldap.example.com:389') }
+    it { is_expected.to render_file('/etc/ldap/slapd.conf').with_content('binddn="cn=syncrole,dc=example,dc=com"') }
+  end
+
+  context 'with a provider using the main suffix' do
+    platform 'ubuntu', '24.04'
+
+    recipe do
+      openldap_service 'slapd' do
+        rootpw 'password'
+        basedn 'dc=example,dc=com'
+        slapd_type 'provider'
+      end
+    end
+
+    it { is_expected.not_to create_directory('/var/lib/ldap/replication') }
+    it { is_expected.to render_file('/etc/ldap/slapd.conf').with_content('by dn="cn=syncrole,dc=example,dc=com" read') }
+  end
+
+  context 'with a separate provider suffix and no password' do
+    platform 'ubuntu', '24.04'
+
+    recipe do
+      openldap_service 'slapd' do
+        rootpw 'password'
+        slapd_type 'provider'
+        syncrepl_suffix 'cn=system'
+      end
+    end
+
+    it 'requires a separate replication password' do
+      expect { chef_run }.to raise_error(Chef::Exceptions::ValidationFailed, /syncrepl_rootpw is required/)
+    end
+  end
+
   context 'on ubuntu 24.04' do
     platform 'ubuntu', '24.04'
 

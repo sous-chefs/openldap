@@ -4,7 +4,10 @@ openldap_install 'default'
 
 openldap_service 'slapd' do
   basedn 'dc=example,dc=com'
+  syncrepl_suffix 'cn=system'
+  slapd_replpw 'replica-test'
   rootpw 'password'
-  server 'ldap.example.com'
+  slapd_provider '127.0.0.1'
+  syncrepl_port 1389
   slapd_type 'consumer'
 end

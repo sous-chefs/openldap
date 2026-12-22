@@ -87,6 +87,21 @@ Attributes related to replication (syncrepl). Only used if a provider or consume
 - `syncrepl_port` - `'389 (default) | 636'`
 - `syncrepl_cn` - the CN (only) of the user to use as binddn as consumer
 
+#### Bootstrap before importing directory data
+
+To replicate an empty directory, set `syncrepl_suffix 'cn=system'` on
+the provider and consumer. Use a separate naming context outside the
+primary suffix. On the provider set `syncrepl_rootpw` to a password hash
+generated with `slappasswd`. Supply the corresponding password through
+`slapd_replpw` on the consumer. Protect replication with TLS.
+
+The provider uses a private LDIF database in `/var/lib/ldap/replication`.
+Its root DN (by default `cn=syncrole,cn=system` in this example) can bind
+before any data is imported. The primary database grants this DN the
+same read access as the usual replication account. The consumer still
+searches the primary suffix. Without `syncrepl_suffix`, the replication
+account stays under `basedn`.
+
 The following syncrepl values are set by default, others can be added by setting the appropriate key value
 pair in `syncrepl_*_config` (See the OpenLDAP Adminstrator Guide):
 

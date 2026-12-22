@@ -42,6 +42,8 @@ property :slapd_rid, [String, Integer], default: 102
 property :syncrepl_uri, String, default: 'ldap'
 property :syncrepl_port, [String, Integer], default: '389'
 property :syncrepl_cn, String, default: 'cn=syncrole'
+property :syncrepl_suffix, String, regex: /\A[^\r\n]*\S[^\r\n]*\z/
+property :syncrepl_rootpw, String, sensitive: true, regex: /\A[^\r\n]*\S[^\r\n]*\z/
 property :syncrepl_provider_config, Hash, default: {
   'overlay' => 'syncprov',
   'syncprov-checkpoint' => '100 10',
@@ -65,9 +67,10 @@ action_class do
   include Openldap::Cookbook::Helpers
 
   def template_config
+    replication_dn = "#{new_resource.syncrepl_cn},#{new_resource.syncrepl_suffix || new_resource.basedn}"
     consumer_config = new_resource.syncrepl_consumer_config.dup
     consumer_config['searchbase'] ||= "\"#{new_resource.basedn}\""
-    consumer_config['binddn'] ||= "\"#{new_resource.syncrepl_cn},#{new_resource.basedn}\""
+    consumer_config['binddn'] ||= "\"#{replication_dn}\""
     consumer_config['credentials'] ||= "\"#{new_resource.slapd_replpw}\""
 
     {
@@ -95,6 +98,9 @@ action_class do
       syncrepl_uri: new_resource.syncrepl_uri,
       syncrepl_port: new_resource.syncrepl_port,
       syncrepl_cn: new_resource.syncrepl_cn,
+      replication_dn: replication_dn,
+      syncrepl_suffix: new_resource.syncrepl_suffix,
+      syncrepl_rootpw: new_resource.syncrepl_rootpw,
       syncrepl_provider_config: new_resource.syncrepl_provider_config,
       syncrepl_consumer_config: consumer_config,
       server_config_hash: new_resource.server_config_hash,
@@ -108,6 +114,21 @@ action :create do
     source openldap_defaults_template
     variables(config: template_config)
     notifies :restart, "service[#{new_resource.service_name}]"
+  end
+
+  if new_resource.syncrepl_suffix && new_resource.slapd_type == 'provider'
+    unless new_resource.syncrepl_rootpw
+      raise Chef::Exceptions::ValidationFailed, 'syncrepl_rootpw is required for a separate replication database'
+    end
+    if new_resource.syncrepl_suffix.delete(' ').casecmp?(new_resource.basedn.delete(' '))
+      raise Chef::Exceptions::ValidationFailed, 'syncrepl_suffix must differ from basedn'
+    end
+
+    directory "#{openldap_db_dir}/replication" do
+      owner openldap_system_acct
+      group openldap_system_group
+      mode '0700'
+    end
   end
 
   systemd_unit "#{new_resource.service_name}.service" do
