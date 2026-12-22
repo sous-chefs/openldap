@@ -156,13 +156,6 @@ action :create do
     end
   end
 
-  template openldap_defaults_path do
-    cookbook 'openldap'
-    source openldap_defaults_template
-    variables(config: template_config)
-    notifies :restart, "service[#{new_resource.service_name}]"
-  end
-
   if new_resource.syncrepl_suffix && new_resource.slapd_type == 'provider'
     directory "#{openldap_db_dir}/replication" do
       owner openldap_system_acct
@@ -171,43 +164,50 @@ action :create do
     end
   end
 
+  stage = Openldap::Cookbook::ConfigStage.new(openldap_slapd_d_dir, openldap_system_acct, openldap_system_group)
+  begin
+    template "#{openldap_dir}/slapd.conf" do
+      cookbook 'openldap'
+      source 'slapd.conf.erb'
+      variables(
+        config: template_config,
+        paths: {
+          dir: openldap_dir,
+          run_dir: openldap_run_dir,
+          db_dir: openldap_db_dir,
+          module_dir: openldap_module_dir,
+        }
+      )
+      mode '0640'
+      owner openldap_system_acct
+      group openldap_system_group
+      sensitive true
+      verify { |candidate| stage.verify(candidate) }
+    end
+
+    ruby_block "activate #{new_resource.service_name} config" do
+      block { stage.activate }
+      only_if { stage.changed? }
+      notifies :restart, "service[#{new_resource.service_name}]"
+    end
+  ensure
+    stage.cleanup
+  end
+
+  template openldap_defaults_path do
+    cookbook 'openldap'
+    source openldap_defaults_template
+    variables(config: template_config)
+    notifies :restart, "service[#{new_resource.service_name}]"
+  end
+
   systemd_unit "#{new_resource.service_name}.service" do
     content openldap_systemd_unit_content
     action :create
   end if openldap_systemd_unit_required?
 
-  template "#{openldap_dir}/slapd.conf" do
-    cookbook 'openldap'
-    source 'slapd.conf.erb'
-    variables(
-      config: template_config,
-      paths: {
-        dir: openldap_dir,
-        run_dir: openldap_run_dir,
-        db_dir: openldap_db_dir,
-        module_dir: openldap_module_dir,
-      }
-    )
-    mode '0640'
-    owner openldap_system_acct
-    group openldap_system_group
-    sensitive true
-    notifies :restart, "service[#{new_resource.service_name}]", :immediately
-    notifies :run, "execute[rebuild #{new_resource.service_name} config]", :immediately if lazy { openldap_slapd_d_dir? }
-  end
-
   service new_resource.service_name do
     action [:enable, :start]
-  end
-
-  execute "rebuild #{new_resource.service_name} config" do
-    # The accesslog MDB is created when slapd starts with the converted configuration.
-    config_only = new_resource.accesslog_suffix ? '-n 0 ' : ''
-    command "rm -rf #{openldap_slapd_d_dir}/* && slaptest #{config_only}-f #{openldap_dir}/slapd.conf -F #{openldap_slapd_d_dir}"
-    user openldap_system_acct
-    group openldap_system_group
-    action :nothing
-    notifies :restart, "service[#{new_resource.service_name}]", :immediately
   end
 end
 

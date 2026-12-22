@@ -197,10 +197,6 @@ describe 'openldap_service' do
     end
 
     it { is_expected.to create_directory('/var/lib/ldap/accesslog').with(mode: '0700', owner: 'openldap') }
-    it 'converts the config before the accesslog database exists' do
-      expect(chef_run.execute('rebuild slapd config').command).to include('slaptest -n 0 -f /etc/ldap/slapd.conf -F /etc/ldap/slapd.d')
-    end
-
     it 'keeps the accesslog overlay on the main database' do
       expect(chef_run).to render_file('/etc/ldap/slapd.conf').with_content { |content|
         expect(content).to match(/moduleload +accesslog.*suffix +"cn=audit".*access to \* by \* none.*database +mdb.*suffix +"dc=example,dc=com".*overlay accesslog/m)

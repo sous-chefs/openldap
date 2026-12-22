@@ -43,6 +43,13 @@ Chef manages the static `slapd.conf` file. On Debian and Ubuntu,
 `openldap_service` because Chef can overwrite online `cn=config` edits
 when it rebuilds that directory.
 
+Chef checks changes to `slapd.conf` with `slaptest` before replacing
+the active file. Where `slapd.d` exists, Chef converts the candidate
+in a temporary directory first. Failed validation leaves the existing
+configuration and running service in place. Activation uses directory
+renames within the parent filesystem. Keep `slapd.d` as a regular
+directory. Symbolic links and separate mount points are unsupported.
+
 ## Resource Properties
 
 This is not an exhaustive list of properties as most are directly comparable to their OpenLDAP equivalents.
