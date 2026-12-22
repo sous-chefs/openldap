@@ -111,6 +111,22 @@ describe 'openldap_service' do
     end
   end
 
+  context 'on openSUSE Leap 15' do
+    platform 'opensuse', '15.6'
+
+    recipe do
+      openldap_service 'slapd' do
+        rootpw 'password'
+      end
+    end
+
+    it 'prepares the PID directory before validating the configuration' do
+      expect(chef_run).to create_directory('/run/slapd').with(owner: 'ldap', group: 'ldap', mode: '0755')
+      resources = chef_run.resource_collection.to_a
+      expect(resources.index(chef_run.directory('/run/slapd'))).to be < resources.index(chef_run.template('/etc/openldap/slapd.conf'))
+    end
+  end
+
   context 'on almalinux 8' do
     platform 'almalinux', '8'
 

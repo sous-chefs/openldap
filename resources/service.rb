@@ -164,6 +164,16 @@ action :create do
     end
   end
 
+  # On Leap, slaptest checks the PID path before the service start script creates it.
+  if platform_family?('suse')
+    directory openldap_run_dir do
+      owner openldap_system_acct
+      group openldap_system_group
+      mode '0755'
+      not_if { ::File.directory?(openldap_run_dir) }
+    end
+  end
+
   stage = Openldap::Cookbook::ConfigStage.new(openldap_slapd_d_dir, openldap_system_acct, openldap_system_group)
   begin
     template "#{openldap_dir}/slapd.conf" do
