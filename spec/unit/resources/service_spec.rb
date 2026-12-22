@@ -11,11 +11,18 @@ describe 'openldap_service' do
     recipe do
       openldap_service 'slapd' do
         rootpw 'password'
+        schemas %w(core.schema cosine.schema nis.schema autofs.schema)
       end
     end
 
     it { is_expected.to create_template('/etc/default/slapd').with(source: 'default_slapd.erb') }
     it { is_expected.to create_template('/etc/ldap/slapd.conf').with(owner: 'openldap', group: 'openldap') }
+    it 'keeps dependent schemas after their prerequisites' do
+      expect(chef_run).to render_file('/etc/ldap/slapd.conf').with_content { |content|
+        expect(content.scan(%r{^include\s+/etc/ldap/schema/(\S+)$}).flatten).to eq %w(core.schema cosine.schema nis.schema autofs.schema)
+      }
+    end
+
     it { is_expected.to enable_service('slapd') }
     it { is_expected.to start_service('slapd') }
     it { is_expected.not_to create_systemd_unit('slapd.service') }
