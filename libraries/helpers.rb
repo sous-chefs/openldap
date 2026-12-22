@@ -121,10 +121,6 @@ module Openldap
         (platform_family?('rhel') && node['platform_version'].to_i >= 8) || platform_family?('fedora')
       end
 
-      def openldap_slapd_d_dir?
-        ::File.exist?(openldap_slapd_d_dir)
-      end
-
       def openldap_default_basedn
         domain = node['domain']
         return 'dc=localdomain' if domain.nil? || domain.split('.').count < 2

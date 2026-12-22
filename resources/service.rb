@@ -78,6 +78,26 @@ property :server_config_hash, Hash, default: { 'sizelimit' => 500 }
 action_class do
   include Openldap::Cookbook::Helpers
 
+  def validate_suffixes!
+    suffixes = { basedn: new_resource.basedn, accesslog_suffix: new_resource.accesslog_suffix }
+    if new_resource.slapd_type == 'provider' && new_resource.syncrepl_suffix
+      unless new_resource.syncrepl_rootpw
+        raise Chef::Exceptions::ValidationFailed, 'syncrepl_rootpw is required for a separate replication database'
+      end
+      suffixes[:syncrepl_suffix] = new_resource.syncrepl_suffix
+    end
+
+    # Keep escaped commas inside their RDN when normalising separators.
+    parts = suffixes.compact.transform_values do |dn|
+      dn.scan(/(?:\\.|[^,\\])+/).map { |rdn| rdn.strip.downcase.sub(/\s*=\s*/, '=') }
+    end
+    parts.keys.combination(2) do |left, right|
+      next unless parts[left] == parts[right]
+
+      raise Chef::Exceptions::ValidationFailed, "#{right} must differ from #{left}"
+    end
+  end
+
   def template_config
     replication_dn = "#{new_resource.syncrepl_cn},#{new_resource.syncrepl_suffix || new_resource.basedn}"
     consumer_config = new_resource.syncrepl_consumer_config.dup
@@ -126,16 +146,62 @@ action_class do
 end
 
 action :create do
-  if new_resource.accesslog_suffix
-    if new_resource.accesslog_suffix.delete(' ').casecmp?(new_resource.basedn.delete(' '))
-      raise Chef::Exceptions::ValidationFailed, 'accesslog_suffix must differ from basedn'
-    end
+  validate_suffixes!
 
+  if new_resource.accesslog_suffix
     directory "#{openldap_db_dir}/accesslog" do
       owner openldap_system_acct
       group openldap_system_group
       mode '0700'
     end
+  end
+
+  if new_resource.syncrepl_suffix && new_resource.slapd_type == 'provider'
+    directory "#{openldap_db_dir}/replication" do
+      owner openldap_system_acct
+      group openldap_system_group
+      mode '0700'
+    end
+  end
+
+  # On Leap, slaptest checks the PID path before the service start script creates it.
+  if platform_family?('suse')
+    directory openldap_run_dir do
+      owner openldap_system_acct
+      group openldap_system_group
+      mode '0755'
+      not_if { ::File.directory?(openldap_run_dir) }
+    end
+  end
+
+  stage = Openldap::Cookbook::ConfigStage.new(openldap_slapd_d_dir, openldap_system_acct, openldap_system_group)
+  begin
+    template "#{openldap_dir}/slapd.conf" do
+      cookbook 'openldap'
+      source 'slapd.conf.erb'
+      variables(
+        config: template_config,
+        paths: {
+          dir: openldap_dir,
+          run_dir: openldap_run_dir,
+          db_dir: openldap_db_dir,
+          module_dir: openldap_module_dir,
+        }
+      )
+      mode '0640'
+      owner openldap_system_acct
+      group openldap_system_group
+      sensitive true
+      verify { |candidate| stage.verify(candidate) }
+    end
+
+    ruby_block "activate #{new_resource.service_name} config" do
+      block { stage.activate }
+      only_if { stage.changed? }
+      notifies :restart, "service[#{new_resource.service_name}]"
+    end
+  ensure
+    stage.cleanup
   end
 
   template openldap_defaults_path do
@@ -145,58 +211,13 @@ action :create do
     notifies :restart, "service[#{new_resource.service_name}]"
   end
 
-  if new_resource.syncrepl_suffix && new_resource.slapd_type == 'provider'
-    unless new_resource.syncrepl_rootpw
-      raise Chef::Exceptions::ValidationFailed, 'syncrepl_rootpw is required for a separate replication database'
-    end
-    if new_resource.syncrepl_suffix.delete(' ').casecmp?(new_resource.basedn.delete(' '))
-      raise Chef::Exceptions::ValidationFailed, 'syncrepl_suffix must differ from basedn'
-    end
-
-    directory "#{openldap_db_dir}/replication" do
-      owner openldap_system_acct
-      group openldap_system_group
-      mode '0700'
-    end
-  end
-
   systemd_unit "#{new_resource.service_name}.service" do
     content openldap_systemd_unit_content
     action :create
   end if openldap_systemd_unit_required?
 
-  template "#{openldap_dir}/slapd.conf" do
-    cookbook 'openldap'
-    source 'slapd.conf.erb'
-    variables(
-      config: template_config,
-      paths: {
-        dir: openldap_dir,
-        run_dir: openldap_run_dir,
-        db_dir: openldap_db_dir,
-        module_dir: openldap_module_dir,
-      }
-    )
-    mode '0640'
-    owner openldap_system_acct
-    group openldap_system_group
-    sensitive true
-    notifies :restart, "service[#{new_resource.service_name}]", :immediately
-    notifies :run, "execute[rebuild #{new_resource.service_name} config]", :immediately if lazy { openldap_slapd_d_dir? }
-  end
-
   service new_resource.service_name do
     action [:enable, :start]
-  end
-
-  execute "rebuild #{new_resource.service_name} config" do
-    # The accesslog MDB is created when slapd starts with the converted configuration.
-    config_only = new_resource.accesslog_suffix ? '-n 0 ' : ''
-    command "rm -rf #{openldap_slapd_d_dir}/* && slaptest #{config_only}-f #{openldap_dir}/slapd.conf -F #{openldap_slapd_d_dir}"
-    user openldap_system_acct
-    group openldap_system_group
-    action :nothing
-    notifies :restart, "service[#{new_resource.service_name}]", :immediately
   end
 end
 
