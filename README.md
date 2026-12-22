@@ -95,6 +95,25 @@ If `ldaps_enabled` or `tls_enabled` are set, then `tls_cert` and `tls_key` must 
 - `tls_cafile` - full path to your CA certificate (or intermediate authorities), if needed.
 - `tls_ciphersuite` - OpenSSL cipher suite specification to use, defaults to none (use system default)
 
+### Custom access rules
+
+`access_rules` is an ordered array of hashes with string keys. Each
+`to` target has an ordered list of `by` clauses. The list defaults to
+empty. Rules follow the built-in password and root DSE rules and precede
+the general read rule. Include any required admin and replication access
+in matching rules because OpenLDAP stops on the first match by default.
+
+```ruby
+openldap_service 'slapd' do
+  basedn 'dc=example,dc=com'
+  rootpw node['ldap']['password_hash']
+  access_rules [
+    { 'to' => 'attrs=mail', 'by' => ['self write', 'users read', '* none'] },
+    { 'to' => 'attrs=telephoneNumber', 'by' => ['users read', '* none'] },
+  ]
+end
+```
+
 ### Replication
 
 Attributes related to replication (syncrepl). Only used if a provider or consumer.
