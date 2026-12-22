@@ -90,7 +90,7 @@ syncrepl rid=<%= @config[:slapd_rid] %>
 access to attrs=<%= @config[:user_attrs] %>
         by group.exact="cn=<%= @config[:admin_cn] %>,<%= @config[:basedn] %>" write
 <% if @config[:slapd_type] == 'provider' -%>
-        by dn="<%= @config[:syncrepl_cn] %>,<%= @config[:basedn] %>" read
+        by dn="<%= @config[:replication_dn] %>" read
 <% end -%>
         by anonymous auth
         by self write
@@ -101,6 +101,15 @@ access to dn.base="" by * read
 access to *
         by group.exact="cn=<%= @config[:admin_cn] %>,<%= @config[:basedn] %>" write
 <% if @config[:slapd_type] == 'provider' -%>
-        by dn="<%= @config[:syncrepl_cn] %>,<%= @config[:basedn] %>" read
+        by dn="<%= @config[:replication_dn] %>" read
 <% end -%>
         by * read
+<% if @config[:slapd_type] == 'provider' && @config[:syncrepl_suffix] -%>
+
+database        ldif
+suffix          "<%= @config[:syncrepl_suffix] %>"
+rootdn          "<%= @config[:replication_dn] %>"
+rootpw          <%= @config[:syncrepl_rootpw] %>
+directory       "<%= @paths[:db_dir] %>/replication"
+access to * by * none
+<% end -%>

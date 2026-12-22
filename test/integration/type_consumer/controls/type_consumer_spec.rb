@@ -10,6 +10,6 @@ ldap_dir =
 
 control 'type_consumer' do
   describe file "#{ldap_dir}/slapd.conf" do
-    its('content') { should match %r{syncrepl rid=102\n\s+provider=ldap://ldap\.example\.com:389\n\s+type=refreshAndPersist\n\s+interval=01:00:00:00\n\s+searchbase="dc=example,dc=com"\n\s+filter="\(objectClass=\*\)"\n\s+scope=sub\n\s+schemachecking=off\n\s+bindmethod=simple\n\s+binddn="cn=syncrole,dc=example,dc=com"\n\s+starttls=no\n\s+credentials=""} }
+    its('content') { should match %r{syncrepl rid=102\n\s+provider=ldap://127\.0\.0\.1:1389\n\s+type=refreshAndPersist\n\s+interval=01:00:00:00\n\s+searchbase="dc=example,dc=com"\n\s+filter="\(objectClass=\*\)"\n\s+scope=sub\n\s+schemachecking=off\n\s+bindmethod=simple\n\s+binddn="cn=syncrole,cn=system"\n\s+starttls=no\n\s+credentials="replica-test"} }
   end
 end
