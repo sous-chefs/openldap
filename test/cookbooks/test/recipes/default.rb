@@ -3,5 +3,6 @@
 openldap_install 'default'
 
 openldap_service 'slapd' do
+  basedn 'dc=example,dc=com'
   rootpw 'password'
 end

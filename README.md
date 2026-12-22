@@ -35,6 +35,14 @@ This cookbook is maintained by the Sous Chefs. The Sous Chefs are a community of
 
 This cookbook no longer ships recipes or attributes. See [migration.md](migration.md) for the breaking change from `openldap::default` and `node['openldap']` attributes to custom resources.
 
+## Server configuration
+
+Chef manages the static `slapd.conf` file. On Debian and Ubuntu,
+`/etc/default/slapd` points to `/etc/ldap/slapd.conf`. A generated
+`slapd.d` directory may also exist. Make changes through
+`openldap_service` because Chef can overwrite online `cn=config` edits
+when it rebuilds that directory.
+
 ## Resource Properties
 
 This is not an exhaustive list of properties as most are directly comparable to their OpenLDAP equivalents.
