@@ -35,9 +35,20 @@ moduleload       <%= mod %>
 moduleload       syncprov
 <% end -%>
 
+<% if @config[:accesslog_suffix] && !@config[:modules].include?('accesslog') -%>
+moduleload       accesslog
+<% end -%>
 tool-threads     1
 
 backend		<%= @config[:database] %>
+<% if @config[:accesslog_suffix] -%>
+database        mdb
+suffix          "<%= @config[:accesslog_suffix] %>"
+directory       "<%= @paths[:db_dir] %>/accesslog"
+index reqStart eq
+access to * by * none
+
+<% end -%>
 database        <%= @config[:database] %>
 suffix          "<%= @config[:basedn] %>"
 rootdn          "cn=<%= @config[:cn] %>,<%= @config[:basedn] %>"
@@ -73,6 +84,14 @@ syncrepl rid=<%= @config[:slapd_rid] %>
 <% end -%>
 <% end -%>
 
+<% if @config[:accesslog_suffix] -%>
+overlay accesslog
+logdb "<%= @config[:accesslog_suffix] %>"
+logops <%= @config[:accesslog_operations] %>
+logsuccess <%= @config[:accesslog_success] ? 'TRUE' : 'FALSE' %>
+logpurge <%= @config[:accesslog_purge] %>
+
+<% end -%>
 <% @config[:server_config_hash].each do |key, value| -%>
 <%   case value -%>
 <%   when nil -%>

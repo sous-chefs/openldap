@@ -91,6 +91,49 @@ describe 'openldap_service' do
     it { is_expected.to start_service('slapd') }
   end
 
+  context 'with a duplicate accesslog suffix' do
+    platform 'ubuntu', '24.04'
+
+    recipe do
+      openldap_service 'slapd' do
+        rootpw 'password'
+        basedn 'dc=example,dc=com'
+        accesslog_suffix 'DC=example, dc=com'
+      end
+    end
+
+    it 'rejects the conflicting database' do
+      expect { chef_run }.to raise_error(Chef::Exceptions::ValidationFailed, /accesslog_suffix must differ/)
+    end
+  end
+
+  context 'with access logging' do
+    platform 'ubuntu', '24.04'
+
+    recipe do
+      openldap_service 'slapd' do
+        rootpw 'password'
+        basedn 'dc=example,dc=com'
+        accesslog_suffix 'cn=audit'
+        accesslog_operations 'reads'
+        accesslog_success false
+        accesslog_purge '02+00:00 00:30'
+      end
+    end
+
+    it { is_expected.to create_directory('/var/lib/ldap/accesslog').with(mode: '0700', owner: 'openldap') }
+    it 'converts the config before the accesslog database exists' do
+      expect(chef_run.execute('rebuild slapd config').command).to include('slaptest -n 0 -f /etc/ldap/slapd.conf -F /etc/ldap/slapd.d')
+    end
+
+    it 'keeps the accesslog overlay on the main database' do
+      expect(chef_run).to render_file('/etc/ldap/slapd.conf').with_content { |content|
+        expect(content).to match(/moduleload +accesslog.*suffix +"cn=audit".*access to \* by \* none.*database +mdb.*suffix +"dc=example,dc=com".*overlay accesslog/m)
+        expect(content).to include("logdb \"cn=audit\"\nlogops reads\nlogsuccess FALSE\nlogpurge 02+00:00 00:30")
+      }
+    end
+  end
+
   context 'delete on ubuntu 24.04' do
     platform 'ubuntu', '24.04'
 
