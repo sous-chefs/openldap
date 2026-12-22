@@ -160,7 +160,9 @@ action :create do
   end
 
   execute "rebuild #{new_resource.service_name} config" do
-    command "rm -rf #{openldap_slapd_d_dir}/* && slaptest -f #{openldap_dir}/slapd.conf -F #{openldap_slapd_d_dir}"
+    # The accesslog MDB is created when slapd starts with the converted configuration.
+    config_only = new_resource.accesslog_suffix ? '-n 0 ' : ''
+    command "rm -rf #{openldap_slapd_d_dir}/* && slaptest #{config_only}-f #{openldap_dir}/slapd.conf -F #{openldap_slapd_d_dir}"
     user openldap_system_acct
     group openldap_system_group
     action :nothing
