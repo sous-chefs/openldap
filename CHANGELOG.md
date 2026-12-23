@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Standardise files with files in sous-chefs/repo-management
 Standardise files with files in sous-chefs/repo-management
 
+## [7.1.0](https://github.com/sous-chefs/openldap/compare/v7.0.2...v7.1.0) (2026-12-22)
+
+
+### Features
+
+* bootstrap OpenLDAP replication before importing data ([#197](https://github.com/sous-chefs/openldap/issues/197)) ([f9ce682](https://github.com/sous-chefs/openldap/commit/f9ce6829bdeccc6a0219c67f2e25049e51005b29))
+* configure a dedicated OpenLDAP accesslog database ([#195](https://github.com/sous-chefs/openldap/issues/195)) ([93e15a8](https://github.com/sous-chefs/openldap/commit/93e15a8166988bb2afdbf329abf568d54e9bd7dc))
+* support ordered OpenLDAP access rules ([#194](https://github.com/sous-chefs/openldap/issues/194)) ([13004c5](https://github.com/sous-chefs/openldap/commit/13004c5ee8032106bef92808dbf625f72af4e7d4))
+
+
+### Bug Fixes
+
+* preserve LDAP schema load order ([#192](https://github.com/sous-chefs/openldap/issues/192)) ([d891372](https://github.com/sous-chefs/openldap/commit/d8913723f424fc863183884ca83c02e0d9ed7ad2))
+* reject duplicate suffixes and stage OpenLDAP configuration before activation ([#198](https://github.com/sous-chefs/openldap/issues/198)) ([d3d03e6](https://github.com/sous-chefs/openldap/commit/d3d03e6d0481348cd4bae5da5ec5220a9e524aaa))
+
 ## [7.0.2](https://github.com/sous-chefs/openldap/compare/v7.0.1...v7.0.2) (2026-12-21)
 
 
